@@ -250,6 +250,8 @@ export default function AddTime({ user, editEntry, onDone }: Props) {
             <div style={{ flex: 0.7 }}>
               <div style={lblStyle}>Break</div>
               <select style={inputStyle} value={brk} onChange={(e) => setBrk(e.target.value)}>
+                <option value="0">None</option>
+                <option value="15">15m</option>
                 <option value="30">30m</option>
                 <option value="45">45m</option>
                 <option value="60">1hr</option>

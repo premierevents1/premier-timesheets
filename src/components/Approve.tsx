@@ -278,9 +278,11 @@ export default function Approve({ user: _user }: Props) {
                             <div style={{ fontSize: 11, color: "#888", marginBottom: 3 }}>Break</div>
                             <select style={inputStyle} value={editForm.break_mins}
                               onChange={e => setEditForm(f => f ? { ...f, break_mins: Number(e.target.value) } : f)}>
-                              <option value={30}>30 min</option>
-                              <option value={45}>45 min</option>
-                              <option value={60}>1 hour</option>
+                              <option value={0}>None</option>
+                              <option value={15}>15m</option>
+                              <option value={30}>30m</option>
+                              <option value={45}>45m</option>
+                              <option value={60}>1hr</option>
                             </select>
                           </div>
                           {previewHours !== null && (
