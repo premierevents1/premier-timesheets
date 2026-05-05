@@ -250,7 +250,7 @@ export default function AddTime({ user, editEntry, onDone }: Props) {
             onChange={(e) => setCmt(e.target.value)}
           />
         </div>
-      )}
+      ) : null}
 
       {!isBlocked && <button
         style={{ ...btnStyle, opacity: isFuture || saving ? 0.45 : 1 }}
