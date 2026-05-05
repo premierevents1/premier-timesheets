@@ -4,30 +4,25 @@ import { createSession, sessionCookieOptions } from "@/lib/auth";
 import type { SessionUser } from "@/lib/types";
 
 export async function POST(req: NextRequest) {
-  const { pin } = await req.json();
+  const { userId, pin } = await req.json();
 
-  if (!pin || !/^\d{4}$/.test(pin)) {
-    return NextResponse.json({ error: "Invalid PIN" }, { status: 400 });
+  if (!userId || !pin || !/^\d{4}$/.test(pin)) {
+    return NextResponse.json({ error: "Invalid request" }, { status: 400 });
   }
 
   const sb = createAdminClient();
 
-  // Verify PIN using pgcrypto bcrypt comparison
-  const { data, error } = await sb.rpc("authenticate_pin", { input_pin: pin });
+  const { data, error } = await sb.rpc("authenticate_pin", {
+    target_user_id: userId,
+    input_pin: pin,
+  });
 
   if (error || !data || data.length === 0) {
     return NextResponse.json({ error: "PIN not recognised" }, { status: 401 });
   }
 
   const row = data[0];
-
-  // Fetch user's department access
-  const { data: depts } = await sb
-    .from("user_departments")
-    .select("department_id")
-    .eq("user_id", row.id);
-
-  const departments = (depts ?? []).map((d: { department_id: string }) => d.department_id);
+  const departments = Array.isArray(row.departments) ? row.departments : [];
 
   const sessionUser: SessionUser = {
     id: row.id,

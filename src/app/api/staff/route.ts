@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
   }
 
   const pin = randomPin();
-  const hashed = await bcrypt.hash(pin, 10);
+  const hashed = await bcrypt.hash(pin, 6);
   const name = `${first_name} ${last_name}`;
 
   const sb = createAdminClient();
