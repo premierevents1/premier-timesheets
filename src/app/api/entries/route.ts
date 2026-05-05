@@ -3,14 +3,15 @@ import { getSession } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase-server";
 import { calcHours } from "@/lib/utils";
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   const user = await getSession();
   if (!user) return NextResponse.json({ error: "Unauthorised" }, { status: 401 });
 
   const sb = createAdminClient();
+  const { searchParams } = new URL(req.url);
+  const dateFilter = searchParams.get("date");
 
-  // Join with users to get names + approver name
-  const { data, error } = await sb
+  let query = sb
     .from("timesheet_entries")
     .select(`
       *,
@@ -19,6 +20,10 @@ export async function GET() {
     `)
     .eq("user_id", user.id)
     .order("date", { ascending: false });
+
+  if (dateFilter) query = query.eq("date", dateFilter);
+
+  const { data, error } = await query;
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
@@ -44,16 +49,26 @@ export async function POST(req: NextRequest) {
 
   const sb = createAdminClient();
 
-  // Check for duplicate
+  // Check for same-day entries
   const { data: existing } = await sb
     .from("timesheet_entries")
-    .select("id")
+    .select("id, leave_type")
     .eq("user_id", user.id)
-    .eq("date", date)
-    .single();
+    .eq("date", date);
 
-  if (existing) {
+  const count = existing?.length ?? 0;
+  if (count >= 2) {
     return NextResponse.json({ error: "Entry already exists for this date" }, { status: 409 });
+  }
+  if (count === 1) {
+    const prev = existing![0];
+    const prevIsHalfDay = prev.leave_type?.includes("½") ?? false;
+    const newIsHalfDay = leave_type?.includes("½") ?? false;
+    const prevIsLeave = !!prev.leave_type;
+    const newIsLeave = !!leave_type;
+    // Only allow: half-day leave + working hours (either order)
+    const ok = (prevIsHalfDay && !newIsLeave) || (!prevIsLeave && newIsHalfDay);
+    if (!ok) return NextResponse.json({ error: "Entry already exists for this date" }, { status: 409 });
   }
 
   const total_hours = leave_type

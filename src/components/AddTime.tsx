@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import type { SessionUser, TimesheetEntry } from "@/lib/types";
 import { DEPARTMENTS, LEAVE_TYPES, getDept } from "@/lib/types";
 import { todayKey, yesterdayKey, formatDate, calcHours } from "@/lib/utils";
@@ -39,6 +39,27 @@ export default function AddTime({ user, editEntry, onDone }: Props) {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [dupError, setDupError] = useState(false);
+  const [existingForDate, setExistingForDate] = useState<TimesheetEntry[]>([]);
+  const fetchRef = useRef(0);
+
+  // Check for existing entries on this date (not when editing)
+  useEffect(() => {
+    if (editEntry || !date) return;
+    const id = ++fetchRef.current;
+    fetch(`/api/entries?date=${date}`)
+      .then(r => r.json())
+      .then(data => { if (fetchRef.current === id) setExistingForDate(data.entries ?? []); })
+      .catch(() => {});
+  }, [date, editEntry]);
+
+  const halfDayEntry = existingForDate.find(e => e.leave_type?.includes("½"));
+  const workingEntry = existingForDate.find(e => !e.leave_type);
+  const blockedEntry = existingForDate.find(e => e.leave_type && !e.leave_type.includes("½"));
+  const isBlocked = existingForDate.length >= 2 || !!blockedEntry;
+
+  // Lock the entry type when there's already a half-day pairing
+  const forcedType: "work" | "leave" | null = halfDayEntry ? "work" : workingEntry ? "leave" : null;
+  const effectiveType = forcedType ?? type;
 
   const isFuture = date > today;
   const hrs = calcHours(start, end, parseInt(brk) || 0);
@@ -54,8 +75,8 @@ export default function AddTime({ user, editEntry, onDone }: Props) {
     }
   }
 
-  // Reset dup error when date changes
-  useEffect(() => { setDupError(false); }, [date]);
+  // Reset dup error and existing state when date changes
+  useEffect(() => { setDupError(false); setExistingForDate([]); }, [date]);
 
   async function save() {
     if (isFuture || saving) return;
@@ -64,10 +85,10 @@ export default function AddTime({ user, editEntry, onDone }: Props) {
 
     const body = {
       department_id: dept,
-      start_time: type === "work" ? start : null,
-      end_time: type === "work" ? end : null,
-      break_mins: type === "work" ? parseInt(brk) || 0 : 0,
-      leave_type: type === "leave" ? (LEAVE_TYPES.find((l) => l.id === leaveId)?.label ?? null) : null,
+      start_time: effectiveType === "work" ? start : null,
+      end_time: effectiveType === "work" ? end : null,
+      break_mins: effectiveType === "work" ? parseInt(brk) || 0 : 0,
+      leave_type: effectiveType === "leave" ? (LEAVE_TYPES.find((l) => l.id === leaveId)?.label ?? null) : null,
       comment: cmt.trim(),
       ...(!editEntry ? { date } : {}),
     };
@@ -135,31 +156,45 @@ export default function AddTime({ user, editEntry, onDone }: Props) {
           You can&apos;t add a timesheet for a future date.
         </div>
       )}
-      {dupError && (
+      {(dupError || isBlocked) && (
         <div style={{ background: "#fef3c7", border: "1px solid #fcd34d", borderRadius: 10, padding: "10px 14px", fontSize: 13, color: "#92400e", marginBottom: 16 }}>
           You already have an entry for {formatDate(date)}.
         </div>
       )}
 
-      {/* Working / Leave toggle */}
-      <div style={{ display: "flex", gap: 8, marginBottom: 18 }}>
-        <button
-          style={type === "work" ? { ...togBase, borderColor: "#10b981", color: "#10b981", background: "#ecfdf5" } : togBase}
-          onClick={() => setType("work")}
-        >
-          Working
-        </button>
-        <button
-          style={type === "leave" ? { ...togBase, borderColor: "#6366f1", color: "#6366f1", background: "#eef2ff" } : togBase}
-          onClick={() => setType("leave")}
-        >
-          Leave / TOIL
-        </button>
-      </div>
+      {halfDayEntry && !isBlocked && (
+        <div style={{ background: "#eef2ff", border: "1px solid #c7d2fe", borderRadius: 10, padding: "10px 14px", fontSize: 13, color: "#4338ca", marginBottom: 16 }}>
+          You have <strong>{halfDayEntry.leave_type}</strong> for this date — add your working hours below.
+        </div>
+      )}
 
-      {type === "leave" ? (
+      {workingEntry && !isBlocked && (
+        <div style={{ background: "#eef2ff", border: "1px solid #c7d2fe", borderRadius: 10, padding: "10px 14px", fontSize: 13, color: "#4338ca", marginBottom: 16 }}>
+          You have working hours for this date — add your half-day leave below.
+        </div>
+      )}
+
+      {/* Working / Leave toggle — hidden when type is forced by existing entry */}
+      {!forcedType && (
+        <div style={{ display: "flex", gap: 8, marginBottom: 18 }}>
+          <button
+            style={type === "work" ? { ...togBase, borderColor: "#10b981", color: "#10b981", background: "#ecfdf5" } : togBase}
+            onClick={() => setType("work")}
+          >
+            Working
+          </button>
+          <button
+            style={type === "leave" ? { ...togBase, borderColor: "#6366f1", color: "#6366f1", background: "#eef2ff" } : togBase}
+            onClick={() => setType("leave")}
+          >
+            Leave / TOIL
+          </button>
+        </div>
+      )}
+
+      {!isBlocked && effectiveType === "leave" ? (
         <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 18 }}>
-          {LEAVE_TYPES.map((lt) => {
+          {LEAVE_TYPES.filter(lt => !workingEntry || lt.id.endsWith("-half")).map((lt) => {
             const sel = leaveId === lt.id;
             return (
               <button
@@ -173,7 +208,7 @@ export default function AddTime({ user, editEntry, onDone }: Props) {
             );
           })}
         </div>
-      ) : (
+      ) : !isBlocked && effectiveType === "work" ? (
         <div>
           <div style={lblStyle}>Department</div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 18 }}>
@@ -217,13 +252,13 @@ export default function AddTime({ user, editEntry, onDone }: Props) {
         </div>
       )}
 
-      <button
+      {!isBlocked && <button
         style={{ ...btnStyle, opacity: isFuture || saving ? 0.45 : 1 }}
         onClick={save}
         disabled={isFuture || saving}
       >
         {saved ? "✓ Saved!" : saving ? "Saving…" : editEntry ? "Update Timesheet" : "Submit Timesheet"}
-      </button>
+      </button>}
 
       {saved && !editEntry && (
         <div style={{ textAlign: "center", fontSize: 13, color: "#10b981", fontWeight: 600, marginTop: 10 }}>

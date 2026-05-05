@@ -81,48 +81,62 @@ export default function MyTimes({ user }: Props) {
               <span style={{ color: "#e63946", fontWeight: 800 }}>{week.hrs.toFixed(1)}h</span>
             </div>
 
-            {weekEntries.map((e) => {
-              const lc = e.leave_type ? getLeave(e.leave_type) : null;
-              const dotCol = e.status === "approved" ? "#10b981" : e.status === "rejected" ? "#ef4444" : "#f59e0b";
-
-              return (
-                <div key={e.id} style={{ borderBottom: "1px solid #f0f0f2" }}>
-                <div
-                  style={{ display: "flex", alignItems: "center", gap: 6, padding: "9px 0", fontSize: 13 }}
-                >
-                  <div style={{ flex: 1.3, fontWeight: 600, color: "#444" }}>{formatDate(e.date)}</div>
-                  <div style={{ flex: 2.5, color: "#666" }}>
-                    {e.leave_type ? (
-                      <span style={{ padding: "2px 8px", borderRadius: 6, fontSize: 11, fontWeight: 600, background: (lc?.color ?? "#888") + "18", color: lc?.color ?? "#888" }}>
-                        {e.leave_type}
-                      </span>
-                    ) : (
-                      <span style={{ fontVariantNumeric: "tabular-nums" }}>
-                        {fmtTime(e.start_time)} → {fmtTime(e.end_time)}
-                      </span>
-                    )}
+            {(() => {
+              // Group same-day entries
+              const dayMap: Record<string, TimesheetEntry[]> = {};
+              for (const e of weekEntries) {
+                if (!dayMap[e.date]) dayMap[e.date] = [];
+                dayMap[e.date].push(e);
+              }
+              return Object.keys(dayMap).sort().map(d => {
+                const dayEntries = dayMap[d];
+                return (
+                  <div key={d} style={{ borderBottom: "1px solid #f0f0f2", padding: "8px 0" }}>
+                    <div style={{ fontWeight: 600, fontSize: 13, color: "#444", marginBottom: dayEntries.length > 1 ? 4 : 0 }}>
+                      {formatDate(d)}
+                    </div>
+                    {dayEntries.map(e => {
+                      const lc = e.leave_type ? getLeave(e.leave_type) : null;
+                      const dotCol = e.status === "approved" ? "#10b981" : e.status === "rejected" ? "#ef4444" : "#f59e0b";
+                      return (
+                        <div key={e.id}>
+                          <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, paddingTop: dayEntries.length > 1 ? 2 : 0 }}>
+                            <div style={{ flex: 2.5, color: "#666" }}>
+                              {e.leave_type ? (
+                                <span style={{ padding: "2px 8px", borderRadius: 6, fontSize: 11, fontWeight: 600, background: (lc?.color ?? "#888") + "18", color: lc?.color ?? "#888" }}>
+                                  {e.leave_type}
+                                </span>
+                              ) : (
+                                <span style={{ fontVariantNumeric: "tabular-nums" }}>
+                                  {fmtTime(e.start_time)} → {fmtTime(e.end_time)}
+                                </span>
+                              )}
+                            </div>
+                            <div style={{ flex: 0.6, textAlign: "right", fontWeight: 700, color: "#212121", fontSize: 14 }}>
+                              {e.total_hours ? Number(e.total_hours).toFixed(1) + "h" : ""}
+                            </div>
+                            <div style={{ width: 8, height: 8, borderRadius: 4, flexShrink: 0, background: dotCol }} />
+                            {e.status === "pending" && (
+                              <button
+                                style={{ background: "none", border: "none", color: "#e63946", fontSize: 11, fontWeight: 700, cursor: "pointer", padding: "2px 6px", fontFamily: "inherit" }}
+                                onClick={() => setEditing(e)}
+                              >
+                                Edit
+                              </button>
+                            )}
+                          </div>
+                          {e.status === "rejected" && e.manager_note && (
+                            <div style={{ fontSize: 11, color: "#ef4444", paddingBottom: 4, lineHeight: 1.4 }}>
+                              Reason: {e.manager_note}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
-                  <div style={{ flex: 0.6, textAlign: "right", fontWeight: 700, color: "#212121", fontSize: 14 }}>
-                    {e.total_hours ? Number(e.total_hours).toFixed(1) + "h" : ""}
-                  </div>
-                  <div style={{ width: 8, height: 8, borderRadius: 4, flexShrink: 0, background: dotCol }} />
-                  {e.status === "pending" && (
-                    <button
-                      style={{ background: "none", border: "none", color: "#e63946", fontSize: 11, fontWeight: 700, cursor: "pointer", padding: "2px 6px", fontFamily: "inherit" }}
-                      onClick={() => setEditing(e)}
-                    >
-                      Edit
-                    </button>
-                  )}
-                </div>
-                {e.status === "rejected" && e.manager_note && (
-                  <div style={{ fontSize: 11, color: "#ef4444", padding: "2px 0 6px", lineHeight: 1.4 }}>
-                    Reason: {e.manager_note}
-                  </div>
-                )}
-                </div>
-              );
-            })}
+                );
+              });
+            })()}
           </div>
         );
       })}
