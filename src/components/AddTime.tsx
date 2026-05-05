@@ -39,6 +39,7 @@ export default function AddTime({ user, editEntry, onDone }: Props) {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [dupError, setDupError] = useState(false);
+  const [saveError, setSaveError] = useState(false);
   const [existingForDate, setExistingForDate] = useState<TimesheetEntry[]>([]);
   const fetchRef = useRef(0);
 
@@ -75,13 +76,22 @@ export default function AddTime({ user, editEntry, onDone }: Props) {
     }
   }
 
-  // Reset dup error and existing state when date changes
-  useEffect(() => { setDupError(false); setExistingForDate([]); }, [date]);
+  // Reset errors and existing state when date changes
+  useEffect(() => { setDupError(false); setSaveError(false); setExistingForDate([]); }, [date]);
+
+  async function refreshExisting() {
+    const res = await fetch(`/api/entries?date=${date}`);
+    if (res.ok) {
+      const data = await res.json();
+      setExistingForDate(data.entries ?? []);
+    }
+  }
 
   async function save() {
     if (isFuture || saving) return;
     setSaving(true);
     setDupError(false);
+    setSaveError(false);
 
     const body = {
       department_id: dept,
@@ -109,14 +119,18 @@ export default function AddTime({ user, editEntry, onDone }: Props) {
       return;
     }
 
-    if (res.ok) {
-      setSaved(true);
-      setCmt("");
-      if (onDone) {
-        setTimeout(onDone, 1200);
-      } else {
-        setTimeout(() => setSaved(false), 2500);
-      }
+    if (!res.ok) {
+      setSaveError(true);
+      return;
+    }
+
+    setSaved(true);
+    setCmt("");
+    await refreshExisting();
+    if (onDone) {
+      setTimeout(onDone, 1200);
+    } else {
+      setTimeout(() => setSaved(false), 2500);
     }
   }
 
@@ -159,6 +173,11 @@ export default function AddTime({ user, editEntry, onDone }: Props) {
       {(dupError || isBlocked) && (
         <div style={{ background: "#fef3c7", border: "1px solid #fcd34d", borderRadius: 10, padding: "10px 14px", fontSize: 13, color: "#92400e", marginBottom: 16 }}>
           You already have an entry for {formatDate(date)}.
+        </div>
+      )}
+      {saveError && (
+        <div style={{ background: "#fee2e2", border: "1px solid #fca5a5", borderRadius: 10, padding: "10px 14px", fontSize: 13, color: "#b91c1c", marginBottom: 16 }}>
+          Something went wrong saving your entry. Please try again.
         </div>
       )}
 
