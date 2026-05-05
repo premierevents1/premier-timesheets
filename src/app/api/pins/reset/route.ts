@@ -17,11 +17,11 @@ export async function POST(req: NextRequest) {
   if (user.role !== "admin") {
     const { data: target } = await sb
       .from("users")
-      .select("manager_id")
+      .select("manager_id, role")
       .eq("id", targetUserId)
       .single();
 
-    if (!target || target.manager_id !== user.id) {
+    if (!target || target.manager_id !== user.id || target.role === "admin") {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
   }
@@ -52,7 +52,7 @@ export async function GET() {
     .order("name");
 
   if (user.role !== "admin") {
-    query = query.eq("manager_id", user.id);
+    query = query.eq("manager_id", user.id).neq("role", "admin");
   }
 
   const { data, error } = await query;
