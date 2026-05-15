@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import type { SessionUser, TimesheetEntry } from "@/lib/types";
 import { DEPARTMENTS, LEAVE_TYPES, getDept } from "@/lib/types";
 import { todayKey, yesterdayKey, formatDate, calcHours } from "@/lib/utils";
+import TimerMode from "./TimerMode";
 
 const lblStyle: React.CSSProperties = { fontSize: 12, fontWeight: 700, color: "#888", textTransform: "uppercase", letterSpacing: 0.8, marginBottom: 6 };
 const inputStyle: React.CSSProperties = { width: "100%", padding: "10px 12px", borderRadius: 10, border: "1px solid #ddd", fontSize: 15, boxSizing: "border-box", background: "#fff", fontFamily: "inherit" };
@@ -19,6 +20,7 @@ interface Props {
 }
 
 export default function AddTime({ user, editEntry, onDone }: Props) {
+  const [mode, setMode] = useState<"timer" | "manual">("timer");
   const today = todayKey();
   const yest = yesterdayKey();
 
@@ -136,6 +138,27 @@ export default function AddTime({ user, editEntry, onDone }: Props) {
 
   return (
     <div style={{ padding: 18 }}>
+      {/* Timer / Manual toggle — only shown when not editing an existing entry */}
+      {!editEntry && (
+        <div style={{ display: "flex", gap: 8, marginBottom: 20 }}>
+          <button
+            style={{ flex: 1, padding: "10px 0", borderRadius: 10, border: `2px solid ${mode === "timer" ? "#212121" : "#e5e5e5"}`, background: mode === "timer" ? "#212121" : "#fff", color: mode === "timer" ? "#fff" : "#888", fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}
+            onClick={() => setMode("timer")}
+          >
+            ⏱ Timer
+          </button>
+          <button
+            style={{ flex: 1, padding: "10px 0", borderRadius: 10, border: `2px solid ${mode === "manual" ? "#212121" : "#e5e5e5"}`, background: mode === "manual" ? "#212121" : "#fff", color: mode === "manual" ? "#fff" : "#888", fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}
+            onClick={() => setMode("manual")}
+          >
+            ✎ Manual
+          </button>
+        </div>
+      )}
+
+      {!editEntry && mode === "timer" && <TimerMode user={user} />}
+
+      {(editEntry || mode === "manual") && <>
       {editEntry && (
         <div style={{ fontSize: 15, fontWeight: 700, color: "#e63946", marginBottom: 14 }}>
           Editing: {formatDate(editEntry.date)}
@@ -295,6 +318,7 @@ export default function AddTime({ user, editEntry, onDone }: Props) {
           Cancel
         </button>
       )}
+      </>}
     </div>
   );
 }
