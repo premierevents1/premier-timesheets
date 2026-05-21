@@ -123,6 +123,13 @@ export default function Approve({ user: _user }: Props) {
     groups[e.user_id].push(e);
   }
 
+  // Always sort users alphabetically so the order never shifts when entries are approved
+  const sortedUids = Object.keys(groups).sort((a, b) => {
+    const nameA = `${groups[a][0].user_first} ${groups[a][0].user_last}`;
+    const nameB = `${groups[b][0].user_first} ${groups[b][0].user_last}`;
+    return nameA.localeCompare(nameB);
+  });
+
   const isWorking = editForm && !editForm.leave_type;
   const previewHours = editForm && isWorking
     ? calcHours(editForm.start_time, editForm.end_time, editForm.break_mins)
@@ -151,7 +158,7 @@ export default function Approve({ user: _user }: Props) {
         <div style={{ textAlign: "center", color: "#bbb", padding: "40px 20px", fontSize: 14 }}>Nothing to approve.</div>
       )}
 
-      {Object.keys(groups).map((uid) => {
+      {sortedUids.map((uid) => {
         const ents = [...groups[uid]].sort((a, b) => (a.date > b.date ? 1 : -1));
         const first = ents[0];
 
