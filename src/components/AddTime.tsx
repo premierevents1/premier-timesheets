@@ -20,7 +20,7 @@ interface Props {
 }
 
 export default function AddTime({ user, editEntry, onDone }: Props) {
-  const [mode, setMode] = useState<"timer" | "manual">("timer");
+  const [mode, setMode] = useState<"timer" | "manual">("manual");
   const today = todayKey();
   const yest = yesterdayKey();
 
@@ -142,21 +142,21 @@ export default function AddTime({ user, editEntry, onDone }: Props) {
       {!editEntry && (
         <div style={{ display: "flex", gap: 8, marginBottom: 20 }}>
           <button
-            style={{ flex: 1, padding: "10px 0", borderRadius: 10, border: `2px solid ${mode === "timer" ? "#212121" : "#e5e5e5"}`, background: mode === "timer" ? "#212121" : "#fff", color: mode === "timer" ? "#fff" : "#888", fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}
-            onClick={() => setMode("timer")}
-          >
-            ⏱ Timer
-          </button>
-          <button
             style={{ flex: 1, padding: "10px 0", borderRadius: 10, border: `2px solid ${mode === "manual" ? "#212121" : "#e5e5e5"}`, background: mode === "manual" ? "#212121" : "#fff", color: mode === "manual" ? "#fff" : "#888", fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}
             onClick={() => setMode("manual")}
           >
             ✎ Manual
           </button>
+          <button
+            style={{ flex: 1, padding: "10px 0", borderRadius: 10, border: `2px solid ${mode === "timer" ? "#212121" : "#e5e5e5"}`, background: mode === "timer" ? "#212121" : "#fff", color: mode === "timer" ? "#fff" : "#888", fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}
+            onClick={() => setMode("timer")}
+          >
+            ⏱ Timer
+          </button>
         </div>
       )}
 
-      {!editEntry && mode === "timer" && <TimerMode user={user} />}
+      {!editEntry && mode === "timer" && <TimerMode user={user} onDiscard={() => setMode("manual")} />}
 
       {(editEntry || mode === "manual") && <>
       {editEntry && (

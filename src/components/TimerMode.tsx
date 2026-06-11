@@ -75,7 +75,7 @@ const chip: React.CSSProperties = { padding: "8px 14px", borderRadius: 10, borde
 const chipAct: React.CSSProperties = { ...chip, border: "2px solid #e63946", background: "#fff5f5", color: "#e63946" };
 const lblStyle: React.CSSProperties = { fontSize: 12, fontWeight: 700, color: "#888", textTransform: "uppercase", letterSpacing: 0.8, marginBottom: 6 };
 
-export default function TimerMode({ user }: { user: SessionUser }) {
+export default function TimerMode({ user, onDiscard }: { user: SessionUser; onDiscard?: () => void }) {
   const [session, setSession] = useState<TimerSession | null>(null);
   const [loading, setLoading] = useState(true);
   const [dept, setDept] = useState(user.default_dept);
@@ -187,6 +187,7 @@ export default function TimerMode({ user }: { user: SessionUser }) {
     setComment("");
     setFinishMs(null);
     setError("");
+    onDiscard?.();
   }
 
   const userDepts = DEPARTMENTS.filter(d => user.departments.includes(d.id));
@@ -265,6 +266,13 @@ export default function TimerMode({ user }: { user: SessionUser }) {
             ⏹  Finish
           </button>
         </div>
+
+        <button
+          style={{ background: "none", border: "none", color: "#ccc", fontSize: 12, marginTop: 16, cursor: "pointer", display: "block", width: "100%", textAlign: "center", fontFamily: "inherit" }}
+          onClick={discard}
+        >
+          Cancel &amp; switch to manual
+        </button>
       </div>
     );
   }

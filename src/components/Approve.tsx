@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import type { SessionUser } from "@/lib/types";
 import { getLeave, getDept, LEAVE_TYPES } from "@/lib/types";
 import { formatDate, fmtTime, calcHours } from "@/lib/utils";
+import TeamView from "./TeamView";
 
 const secStyle: React.CSSProperties = { fontSize: 13, fontWeight: 700, color: "#888", textTransform: "uppercase", letterSpacing: 1, marginBottom: 12 };
 const avStyle: React.CSSProperties = { width: 34, height: 34, borderRadius: 10, background: "#212121", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, fontWeight: 700, flexShrink: 0 };
@@ -50,7 +51,8 @@ const inputStyle: React.CSSProperties = {
   background: "#fafafa",
 };
 
-export default function Approve({ user: _user }: Props) {
+export default function Approve({ user: _user, user }: Props) {
+  const [view, setView] = useState<"pending" | "team">("pending");
   const [entries, setEntries] = useState<EntryRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [acting, setActing] = useState<string | null>(null);
@@ -137,6 +139,25 @@ export default function Approve({ user: _user }: Props) {
 
   return (
     <div style={{ padding: 18 }}>
+      {/* Pending / Team toggle */}
+      <div style={{ display: "flex", gap: 6, marginBottom: 16, background: "#f4f4f5", borderRadius: 10, padding: 4 }}>
+        <button
+          style={{ flex: 1, padding: "8px 0", borderRadius: 8, border: "none", fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "inherit", background: view === "pending" ? "#fff" : "transparent", color: view === "pending" ? "#212121" : "#888", boxShadow: view === "pending" ? "0 1px 4px rgba(0,0,0,.1)" : "none" }}
+          onClick={() => setView("pending")}
+        >
+          Pending {entries.length > 0 ? `(${entries.length})` : ""}
+        </button>
+        <button
+          style={{ flex: 1, padding: "8px 0", borderRadius: 8, border: "none", fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "inherit", background: view === "team" ? "#fff" : "transparent", color: view === "team" ? "#212121" : "#888", boxShadow: view === "team" ? "0 1px 4px rgba(0,0,0,.1)" : "none" }}
+          onClick={() => setView("team")}
+        >
+          Team
+        </button>
+      </div>
+
+      {view === "team" && <TeamView user={user} />}
+
+      {view === "pending" && <>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <div style={secStyle}>Pending ({entries.length})</div>
         {entries.length > 0 && (
@@ -340,6 +361,7 @@ export default function Approve({ user: _user }: Props) {
           </div>
         );
       })}
+      </>}
     </div>
   );
 }
