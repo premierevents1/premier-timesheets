@@ -160,8 +160,13 @@ export default function AddTime({ user, editEntry, onDone }: Props) {
 
       {(editEntry || mode === "manual") && <>
       {editEntry && (
-        <div style={{ fontSize: 15, fontWeight: 700, color: "#e63946", marginBottom: 14 }}>
+        <div style={{ fontSize: 15, fontWeight: 700, color: "#e63946", marginBottom: 6 }}>
           Editing: {formatDate(editEntry.date)}
+        </div>
+      )}
+      {editEntry && editEntry.status !== "pending" && (
+        <div style={{ background: "#fffbeb", border: "1px solid #fcd34d", borderRadius: 10, padding: "10px 14px", fontSize: 13, color: "#92400e", marginBottom: 14 }}>
+          This entry was {editEntry.status}. Saving changes will send it back for approval.
         </div>
       )}
 
@@ -272,15 +277,38 @@ export default function AddTime({ user, editEntry, onDone }: Props) {
             </div>
             <div style={{ flex: 0.7 }}>
               <div style={lblStyle}>Break</div>
-              <select style={inputStyle} value={brk} onChange={(e) => setBrk(e.target.value)}>
+              <select
+                style={inputStyle}
+                value={["0", "15", "30", "45", "60", "90", "120", "180", "240"].includes(brk) ? brk : "custom"}
+                onChange={(e) => setBrk(e.target.value === "custom" ? "" : e.target.value)}
+              >
                 <option value="0">None</option>
                 <option value="15">15m</option>
                 <option value="30">30m</option>
                 <option value="45">45m</option>
                 <option value="60">1hr</option>
+                <option value="90">1hr 30m</option>
+                <option value="120">2hr</option>
+                <option value="180">3hr</option>
+                <option value="240">4hr</option>
+                <option value="custom">Custom…</option>
               </select>
             </div>
           </div>
+
+          {!["0", "15", "30", "45", "60", "90", "120", "180", "240"].includes(brk) && (
+            <div style={{ marginBottom: 12 }}>
+              <div style={lblStyle}>Break (minutes)</div>
+              <input
+                type="number"
+                min={0}
+                style={inputStyle}
+                placeholder="e.g. 20"
+                value={brk}
+                onChange={(e) => setBrk(e.target.value)}
+              />
+            </div>
+          )}
 
           <div style={{ textAlign: "center", padding: "8px 0 16px" }}>
             <span style={{ fontSize: 32, fontWeight: 200, color: "#212121" }}>{hrs.toFixed(1)}</span>

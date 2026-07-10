@@ -17,7 +17,6 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     .single();
 
   if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  if (existing.status !== "pending") return NextResponse.json({ error: "Only pending entries can be edited" }, { status: 400 });
 
   // Staff can only edit their own entries; managers/admin can edit their reports' entries
   if (user.role === "staff") {
@@ -38,6 +37,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     ? leave_type.includes("½") ? 3.75 : 7.5
     : calcHours(start_time, end_time, break_mins ?? 0);
 
+  // Any edit puts the entry back to pending for re-approval, unless a manager is
+  // editing-and-approving in one step (managerApprove). This applies regardless of
+  // the entry's previous status, so mistakes can be fixed after submission or approval.
   const newStatus = managerApprove ? "approved" : "pending";
   const approvedBy = managerApprove ? user.id : null;
 
@@ -53,6 +55,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       comment: comment ?? "",
       status: newStatus,
       approved_by: approvedBy,
+      manager_note: null,
     })
     .eq("id", id)
     .select(`
@@ -77,4 +80,36 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       approver: undefined,
     },
   });
+}
+
+export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const user = await getSession();
+  if (!user) return NextResponse.json({ error: "Unauthorised" }, { status: 401 });
+
+  const { id } = await params;
+  const sb = createAdminClient();
+
+  const { data: existing } = await sb
+    .from("timesheet_entries")
+    .select("id, user_id")
+    .eq("id", id)
+    .single();
+
+  if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
+
+  // Staff can only delete their own entries; managers/admin can delete their reports' entries
+  if (user.role === "staff") {
+    if (existing.user_id !== user.id) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  } else if (user.role !== "admin") {
+    if (existing.user_id !== user.id) {
+      const { data: reports } = await sb.from("users").select("id").eq("manager_id", user.id);
+      const reportIds = new Set((reports ?? []).map((r: { id: string }) => r.id));
+      if (!reportIds.has(existing.user_id)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+  }
+
+  const { error } = await sb.from("timesheet_entries").delete().eq("id", id);
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+  return NextResponse.json({ ok: true });
 }

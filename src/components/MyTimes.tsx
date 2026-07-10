@@ -16,6 +16,8 @@ export default function MyTimes({ user }: Props) {
   const [entries, setEntries] = useState<TimesheetEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<TimesheetEntry | null>(null);
+  const [deleting, setDeleting] = useState<string | null>(null);
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -28,6 +30,14 @@ export default function MyTimes({ user }: Props) {
   }, []);
 
   useEffect(() => { load(); }, [load]);
+
+  async function deleteEntry(id: string) {
+    setDeleting(id);
+    await fetch(`/api/entries/${id}`, { method: "DELETE" });
+    setDeleting(null);
+    setConfirmingId(null);
+    load();
+  }
 
   if (editing) {
     return (
@@ -116,18 +126,40 @@ export default function MyTimes({ user }: Props) {
                               {e.total_hours ? Number(e.total_hours).toFixed(1) + "h" : ""}
                             </div>
                             <div style={{ width: 8, height: 8, borderRadius: 4, flexShrink: 0, background: dotCol }} />
-                            {e.status === "pending" && (
-                              <button
-                                style={{ background: "none", border: "none", color: "#e63946", fontSize: 11, fontWeight: 700, cursor: "pointer", padding: "2px 6px", fontFamily: "inherit" }}
-                                onClick={() => setEditing(e)}
-                              >
-                                Edit
-                              </button>
-                            )}
+                            <button
+                              style={{ background: "none", border: "none", color: "#e63946", fontSize: 11, fontWeight: 700, cursor: "pointer", padding: "2px 6px", fontFamily: "inherit" }}
+                              onClick={() => setEditing(e)}
+                            >
+                              Edit
+                            </button>
+                            <button
+                              style={{ background: "none", border: "none", color: "#999", fontSize: 11, fontWeight: 700, cursor: "pointer", padding: "2px 6px", fontFamily: "inherit" }}
+                              onClick={() => setConfirmingId(confirmingId === e.id ? null : e.id)}
+                            >
+                              Delete
+                            </button>
                           </div>
                           {e.status === "rejected" && e.manager_note && (
                             <div style={{ fontSize: 11, color: "#ef4444", paddingBottom: 4, lineHeight: 1.4 }}>
                               Reason: {e.manager_note}
+                            </div>
+                          )}
+                          {confirmingId === e.id && (
+                            <div style={{ display: "flex", alignItems: "center", gap: 8, background: "#fef2f2", borderRadius: 8, padding: "6px 10px", marginBottom: 6 }}>
+                              <span style={{ fontSize: 11, color: "#b91c1c", flex: 1 }}>Delete this entry?</span>
+                              <button
+                                style={{ padding: "4px 10px", borderRadius: 6, border: "none", background: "#ef4444", color: "#fff", fontSize: 11, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", opacity: deleting === e.id ? 0.5 : 1 }}
+                                onClick={() => deleteEntry(e.id)}
+                                disabled={deleting === e.id}
+                              >
+                                {deleting === e.id ? "Deleting…" : "Confirm"}
+                              </button>
+                              <button
+                                style={{ padding: "4px 10px", borderRadius: 6, border: "1px solid #e0e0e0", background: "#fff", color: "#555", fontSize: 11, cursor: "pointer", fontFamily: "inherit" }}
+                                onClick={() => setConfirmingId(null)}
+                              >
+                                Cancel
+                              </button>
                             </div>
                           )}
                         </div>

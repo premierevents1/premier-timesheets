@@ -32,6 +32,14 @@ export async function GET(req: NextRequest) {
   const { data, error } = await query;
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
+  // Sort alphabetically by employee name, then chronologically within each person
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const sorted = (data ?? []).sort((a: any, b: any) => {
+    const nameA = `${a.user?.first_name ?? ""} ${a.user?.last_name ?? ""}`;
+    const nameB = `${b.user?.first_name ?? ""} ${b.user?.last_name ?? ""}`;
+    return nameA.localeCompare(nameB) || (a.date > b.date ? 1 : -1);
+  });
+
   const headers = [
     "Employee Export Code",
     "Employee Name",
@@ -53,7 +61,7 @@ export async function GET(req: NextRequest) {
   ];
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const rows = (data ?? []).map((e: any) => {
+  const rows = sorted.map((e: any) => {
     const dept = getDept(e.department_id);
     const hrs = e.leave_type
       ? leaveHours(e.leave_type).toFixed(2)

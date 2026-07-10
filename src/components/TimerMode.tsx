@@ -86,6 +86,7 @@ export default function TimerMode({ user, onDiscard }: { user: SessionUser; onDi
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
+  const [startTimeInput, setStartTimeInput] = useState(() => fmtHHMM(new Date()));
   const tickRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const startTick = useCallback(() => {
@@ -118,7 +119,10 @@ export default function TimerMode({ user, onDiscard }: { user: SessionUser; onDi
 
   async function clockIn() {
     setError("");
-    const ts = new Date().toISOString();
+    const [h, m] = startTimeInput.split(":").map(Number);
+    const start = new Date();
+    start.setHours(h, m, 0, 0);
+    const ts = start.toISOString();
     const res = await fetch("/api/timer", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -204,12 +208,25 @@ export default function TimerMode({ user, onDiscard }: { user: SessionUser; onDi
           </div>
         )}
         <div style={lblStyle}>Department</div>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 28 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 20 }}>
           {userDepts.map(d => (
             <button key={d.id} style={dept === d.id ? chipAct : chip} onClick={() => setDept(d.id)}>
               {d.name}
             </button>
           ))}
+        </div>
+
+        <div style={lblStyle}>Start time</div>
+        <div style={{ marginBottom: 8 }}>
+          <input
+            type="time"
+            value={startTimeInput}
+            onChange={e => setStartTimeInput(e.target.value)}
+            style={{ width: "100%", padding: "10px 12px", borderRadius: 10, border: "1px solid #ddd", fontSize: 15, boxSizing: "border-box", background: "#fff", fontFamily: "inherit" }}
+          />
+        </div>
+        <div style={{ fontSize: 12, color: "#bbb", marginBottom: 24 }}>
+          Already started work? Set the time you actually began — the timer will count from there.
         </div>
         {error && <div style={{ color: "#ef4444", fontSize: 13, marginBottom: 12 }}>{error}</div>}
         <button
