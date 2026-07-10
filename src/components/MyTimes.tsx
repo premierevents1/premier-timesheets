@@ -18,6 +18,7 @@ export default function MyTimes({ user }: Props) {
   const [editing, setEditing] = useState<TimesheetEntry | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -33,10 +34,16 @@ export default function MyTimes({ user }: Props) {
 
   async function deleteEntry(id: string) {
     setDeleting(id);
-    await fetch(`/api/entries/${id}`, { method: "DELETE" });
+    setDeleteError(null);
+    try {
+      const res = await fetch(`/api/entries/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error();
+      setConfirmingId(null);
+      load();
+    } catch {
+      setDeleteError(id);
+    }
     setDeleting(null);
-    setConfirmingId(null);
-    load();
   }
 
   if (editing) {
@@ -127,14 +134,16 @@ export default function MyTimes({ user }: Props) {
                             </div>
                             <div style={{ width: 8, height: 8, borderRadius: 4, flexShrink: 0, background: dotCol }} />
                             <button
-                              style={{ background: "none", border: "none", color: "#e63946", fontSize: 11, fontWeight: 700, cursor: "pointer", padding: "2px 6px", fontFamily: "inherit" }}
+                              style={{ background: "none", border: "none", color: "#e63946", fontSize: 13, fontWeight: 700, cursor: "pointer", padding: "8px 10px", fontFamily: "inherit", minHeight: 40 }}
                               onClick={() => setEditing(e)}
+                              aria-label={`Edit entry for ${formatDate(e.date)}`}
                             >
                               Edit
                             </button>
                             <button
-                              style={{ background: "none", border: "none", color: "#999", fontSize: 11, fontWeight: 700, cursor: "pointer", padding: "2px 6px", fontFamily: "inherit" }}
+                              style={{ background: "none", border: "none", color: "#999", fontSize: 13, fontWeight: 700, cursor: "pointer", padding: "8px 10px", fontFamily: "inherit", minHeight: 40 }}
                               onClick={() => setConfirmingId(confirmingId === e.id ? null : e.id)}
+                              aria-label={`Delete entry for ${formatDate(e.date)}`}
                             >
                               Delete
                             </button>
@@ -156,10 +165,15 @@ export default function MyTimes({ user }: Props) {
                               </button>
                               <button
                                 style={{ padding: "4px 10px", borderRadius: 6, border: "1px solid #e0e0e0", background: "#fff", color: "#555", fontSize: 11, cursor: "pointer", fontFamily: "inherit" }}
-                                onClick={() => setConfirmingId(null)}
+                                onClick={() => { setConfirmingId(null); setDeleteError(null); }}
                               >
                                 Cancel
                               </button>
+                            </div>
+                          )}
+                          {deleteError === e.id && (
+                            <div style={{ fontSize: 11, color: "#ef4444", paddingBottom: 4 }}>
+                              Couldn&apos;t delete that entry. Please try again.
                             </div>
                           )}
                         </div>

@@ -64,5 +64,9 @@ export function mondayOfWeek(isoDate: string): string {
 }
 
 export function randomPin(): string {
-  return String(Math.floor(1000 + Math.random() * 9000));
+  // Cryptographically secure 4-digit PIN (1000–9999). Web Crypto is available
+  // both in Node (server routes) and the browser, so this stays universal.
+  const arr = new Uint32Array(1);
+  crypto.getRandomValues(arr);
+  return String(1000 + (arr[0] % 9000));
 }

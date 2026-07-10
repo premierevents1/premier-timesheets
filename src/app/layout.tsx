@@ -19,8 +19,7 @@ export const viewport: Viewport = {
   themeColor: "#212121",
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
+  // Pinch-zoom left enabled for accessibility (don't set maximumScale/userScalable).
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

@@ -26,13 +26,20 @@ export default function PinMgr({ user: _user }: Props) {
   const [loading, setLoading] = useState(true);
   const [resetMap, setResetMap] = useState<Record<string, string>>({});
   const [resetting, setResetting] = useState<string | null>(null);
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
+  const [errorId, setErrorId] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
-    const res = await fetch("/api/pins/reset");
-    if (res.ok) {
+    setLoadError(false);
+    try {
+      const res = await fetch("/api/pins/reset");
+      if (!res.ok) throw new Error();
       const data = await res.json();
       setTeam(data.users ?? []);
+    } catch {
+      setLoadError(true);
     }
     setLoading(false);
   }, []);
@@ -41,14 +48,19 @@ export default function PinMgr({ user: _user }: Props) {
 
   async function resetPin(member: TeamMember) {
     setResetting(member.id);
-    const res = await fetch("/api/pins/reset", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ targetUserId: member.id }),
-    });
-    if (res.ok) {
+    setErrorId(null);
+    try {
+      const res = await fetch("/api/pins/reset", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ targetUserId: member.id }),
+      });
+      if (!res.ok) throw new Error();
       const data = await res.json();
       setResetMap((prev) => ({ ...prev, [member.id]: data.pin }));
+      setConfirmingId(null);
+    } catch {
+      setErrorId(member.id);
     }
     setResetting(null);
   }
@@ -64,7 +76,14 @@ export default function PinMgr({ user: _user }: Props) {
         <div style={{ textAlign: "center", color: "#bbb", padding: "40px 20px", fontSize: 14 }}>Loading…</div>
       )}
 
-      {!loading && team.length === 0 && (
+      {!loading && loadError && (
+        <div style={{ background: "#fee2e2", border: "1px solid #fca5a5", borderRadius: 10, padding: "12px 14px", fontSize: 13, color: "#b91c1c", textAlign: "center" }}>
+          Couldn&apos;t load your team.{" "}
+          <button onClick={load} style={{ background: "none", border: "none", color: "#b91c1c", fontWeight: 700, textDecoration: "underline", cursor: "pointer", fontFamily: "inherit", fontSize: 13 }}>Retry</button>
+        </div>
+      )}
+
+      {!loading && !loadError && team.length === 0 && (
         <div style={{ textAlign: "center", color: "#bbb", padding: "40px 20px", fontSize: 14 }}>No team members found.</div>
       )}
 
@@ -82,25 +101,47 @@ export default function PinMgr({ user: _user }: Props) {
                 New PIN: <strong style={{ letterSpacing: 2 }}>{resetMap[member.id]}</strong>
               </div>
             )}
+            {errorId === member.id && (
+              <div style={{ fontSize: 12, color: "#ef4444", marginTop: 4 }}>
+                Couldn&apos;t reset PIN. Please try again.
+              </div>
+            )}
           </div>
-          <button
-            style={{
-              padding: "6px 14px",
-              borderRadius: 8,
-              border: "1px solid #ddd",
-              background: "#fff",
-              fontSize: 12,
-              fontWeight: 600,
-              color: "#555",
-              cursor: "pointer",
-              opacity: resetting === member.id ? 0.5 : 1,
-              fontFamily: "inherit",
-            }}
-            onClick={() => resetPin(member)}
-            disabled={resetting === member.id}
-          >
-            {resetting === member.id ? "Resetting…" : "Reset PIN"}
-          </button>
+          {confirmingId === member.id ? (
+            <div style={{ display: "flex", gap: 6 }}>
+              <button
+                style={{ padding: "6px 12px", borderRadius: 8, border: "none", background: "#ef4444", color: "#fff", fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", opacity: resetting === member.id ? 0.5 : 1 }}
+                onClick={() => resetPin(member)}
+                disabled={resetting === member.id}
+              >
+                {resetting === member.id ? "Resetting…" : "Confirm"}
+              </button>
+              <button
+                style={{ padding: "6px 12px", borderRadius: 8, border: "1px solid #e0e0e0", background: "#fff", color: "#555", fontSize: 12, cursor: "pointer", fontFamily: "inherit" }}
+                onClick={() => setConfirmingId(null)}
+                disabled={resetting === member.id}
+              >
+                Cancel
+              </button>
+            </div>
+          ) : (
+            <button
+              style={{
+                padding: "6px 14px",
+                borderRadius: 8,
+                border: "1px solid #ddd",
+                background: "#fff",
+                fontSize: 12,
+                fontWeight: 600,
+                color: "#555",
+                cursor: "pointer",
+                fontFamily: "inherit",
+              }}
+              onClick={() => { setConfirmingId(member.id); setErrorId(null); }}
+            >
+              Reset PIN
+            </button>
+          )}
         </div>
       ))}
     </div>

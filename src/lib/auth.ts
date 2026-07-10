@@ -3,9 +3,13 @@ import { cookies } from "next/headers";
 import type { SessionUser } from "./types";
 
 const COOKIE = "pt_session";
-const secret = new TextEncoder().encode(
-  process.env.JWT_SECRET ?? "dev-secret-change-in-production"
-);
+
+if (!process.env.JWT_SECRET) {
+  throw new Error(
+    "JWT_SECRET environment variable is not set. Refusing to start — sessions cannot be signed securely without it."
+  );
+}
+const secret = new TextEncoder().encode(process.env.JWT_SECRET);
 
 export async function createSession(user: SessionUser): Promise<string> {
   return new SignJWT({ user })

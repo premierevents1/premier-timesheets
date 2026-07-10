@@ -21,6 +21,8 @@ function TabBtn({ active, onClick, icon, label }: { active: boolean; onClick: ()
   return (
     <button
       onClick={onClick}
+      aria-label={label}
+      aria-current={active ? "page" : undefined}
       style={{
         flex: 1,
         display: "flex",
@@ -51,6 +53,11 @@ export default function AppShell({ user, onLogout }: Props) {
   const isMgr = user.role === "manager";
   const isAdmin = user.role === "admin";
 
+  // The manager/admin views (approvals, export, staff) benefit from more width
+  // on a desktop; the staff-facing entry views stay phone-width.
+  const wideTab = tab === "approve" || tab === "export" || tab === "staff";
+  const maxWidth = wideTab ? 760 : 440;
+
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" });
     onLogout();
@@ -61,9 +68,10 @@ export default function AppShell({ user, onLogout }: Props) {
   return (
     <div
       style={{
-        maxWidth: 440,
+        maxWidth,
         margin: "0 auto",
         minHeight: "100vh",
+        transition: "max-width .2s",
         fontFamily: "'DM Sans','Segoe UI',system-ui,sans-serif",
         background: "#f5f5f7",
         color: "#212121",

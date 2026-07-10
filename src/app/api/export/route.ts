@@ -88,8 +88,19 @@ export async function GET(req: NextRequest) {
     ];
   });
 
+  // Guard against CSV/spreadsheet formula injection: a cell that starts with
+  // = + - @ (or a leading tab/CR) is treated as a formula by Excel/Sheets and
+  // would execute on open. User-controlled fields (e.g. comments) flow into
+  // this file, so prefix any such cell with a single quote to neutralise it.
+  const sanitize = (value: string): string =>
+    /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+
   const csv = [headers, ...rows]
-    .map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(","))
+    .map((row) =>
+      row
+        .map((cell) => `"${sanitize(String(cell)).replace(/"/g, '""')}"`)
+        .join(",")
+    )
     .join("\n");
 
   const filename = `timesheets_${from ?? "all"}_${to ?? "all"}.csv`;
