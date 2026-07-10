@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import type { SessionUser } from "@/lib/types";
 
 interface Props {
@@ -29,37 +29,76 @@ export default function PinLogin({ onLogin }: Props) {
   const [selected, setSelected] = useState<UserEntry | null>(null);
   const [pin, setPin] = useState("");
   const [error, setError] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("PIN not recognised");
   const [shake, setShake] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [usersLoading, setUsersLoading] = useState(true);
+  const [usersError, setUsersError] = useState(false);
+  const [forgotState, setForgotState] = useState<"idle" | "sending" | "sent">("idle");
 
-  useEffect(() => {
-    fetch("/api/auth/users")
-      .then(r => r.json())
-      .then(d => setUsers(d.users ?? []));
+  const loadUsers = useCallback(async () => {
+    setUsersLoading(true);
+    setUsersError(false);
+    try {
+      const r = await fetch("/api/auth/users");
+      if (!r.ok) throw new Error();
+      const d = await r.json();
+      setUsers(d.users ?? []);
+    } catch {
+      setUsersError(true);
+    }
+    setUsersLoading(false);
   }, []);
+
+  useEffect(() => { loadUsers(); }, [loadUsers]);
 
   async function attempt(p: string) {
     if (!selected) return;
     setLoading(true);
-    const res = await fetch("/api/auth/pin", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userId: selected.id, pin: p }),
-    });
-    const data = await res.json();
-    setLoading(false);
-
-    if (res.ok && data.user) {
-      onLogin(data.user);
-    } else {
-      setError(true);
-      setShake(true);
-      setTimeout(() => {
-        setPin("");
-        setError(false);
-        setShake(false);
-      }, 600);
+    let ok = false;
+    let msg = "PIN not recognised";
+    try {
+      const res = await fetch("/api/auth/pin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: selected.id, pin: p }),
+      });
+      const data = await res.json();
+      if (res.ok && data.user) {
+        ok = true;
+        onLogin(data.user);
+      } else if (data?.error) {
+        msg = data.error; // e.g. lockout message from the server
+      }
+    } catch {
+      msg = "Couldn't reach the server. Try again.";
     }
+    setLoading(false);
+    if (ok) return;
+
+    setErrorMsg(msg);
+    setError(true);
+    setShake(true);
+    setTimeout(() => {
+      setPin("");
+      setError(false);
+      setShake(false);
+    }, 600);
+  }
+
+  async function requestReset() {
+    if (!selected) return;
+    setForgotState("sending");
+    try {
+      await fetch("/api/forgot-pin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: selected.id }),
+      });
+    } catch {
+      /* endpoint always reports success; ignore network errors */
+    }
+    setForgotState("sent");
   }
 
   function press(n: string) {
@@ -89,6 +128,15 @@ export default function PinLogin({ onLogin }: Props) {
         {!selected ? (
           <>
             <div style={{ fontSize: 13, color: "#888", textAlign: "center", marginBottom: 16 }}>Who are you?</div>
+            {usersLoading && (
+              <div style={{ textAlign: "center", color: "#bbb", padding: "24px 0", fontSize: 14 }}>Loading…</div>
+            )}
+            {!usersLoading && usersError && (
+              <div style={{ textAlign: "center", color: "#b91c1c", fontSize: 13, padding: "16px 0" }}>
+                Couldn&apos;t load the staff list.{" "}
+                <button onClick={loadUsers} style={{ background: "none", border: "none", color: "#e63946", fontWeight: 700, textDecoration: "underline", cursor: "pointer", fontFamily: "inherit", fontSize: 13 }}>Retry</button>
+              </div>
+            )}
             <div style={{ display: "flex", flexDirection: "column", gap: 8, maxHeight: 340, overflowY: "auto" }}>
               {users.map(u => (
                 <button
@@ -149,17 +197,17 @@ export default function PinLogin({ onLogin }: Props) {
             </div>
 
             <div style={{ textAlign: "center", minHeight: 20, fontSize: 13, fontWeight: 600, color: "#ef4444" }}>
-              {error ? "PIN not recognised" : ""}
+              {error ? errorMsg : ""}
             </div>
 
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10, maxWidth: 260, margin: "8px auto 0" }}>
               {keys.map((k, i) => {
                 if (k === "blank") return <div key={i} />;
                 if (k === "del") return (
-                  <button key={i} style={keyStyle} onClick={del} disabled={loading}>←</button>
+                  <button key={i} style={keyStyle} onClick={del} disabled={loading} aria-label="Delete last digit">←</button>
                 );
                 return (
-                  <button key={i} style={{ ...keyStyle, opacity: loading ? 0.5 : 1 }} onClick={() => press(String(k))} disabled={loading}>
+                  <button key={i} style={{ ...keyStyle, opacity: loading ? 0.5 : 1 }} onClick={() => press(String(k))} disabled={loading} aria-label={`Digit ${k}`}>
                     {k}
                   </button>
                 );
@@ -167,7 +215,22 @@ export default function PinLogin({ onLogin }: Props) {
             </div>
 
             <div style={{ textAlign: "center", fontSize: 13, color: "#aaa", marginTop: 24 }}>
-              Forgotten your PIN? Speak to your manager.
+              {forgotState === "sent" ? (
+                <span style={{ color: "#10b981", fontWeight: 600 }}>
+                  Your manager has been notified — they can reset your PIN.
+                </span>
+              ) : (
+                <>
+                  Forgotten your PIN?{" "}
+                  <button
+                    onClick={requestReset}
+                    disabled={forgotState === "sending"}
+                    style={{ background: "none", border: "none", color: "#e63946", fontWeight: 700, textDecoration: "underline", cursor: "pointer", fontFamily: "inherit", fontSize: 13, padding: 0 }}
+                  >
+                    {forgotState === "sending" ? "Notifying…" : "Notify my manager"}
+                  </button>
+                </>
+              )}
             </div>
           </>
         )}

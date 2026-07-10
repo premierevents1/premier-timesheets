@@ -38,6 +38,7 @@ export default function StaffMgr() {
   const [form, setForm] = useState<Omit<StaffUser, "id">>(blank());
   const [saving, setSaving] = useState(false);
   const [newPin, setNewPin] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -55,15 +56,17 @@ export default function StaffMgr() {
     setEditing(u.id);
     setForm({ first_name: u.first_name, last_name: u.last_name, email: u.email, role: u.role, default_dept: u.default_dept, manager_id: u.manager_id, departments: u.departments });
     setNewPin(null);
+    setFormError(null);
   }
 
   function startNew() {
     setEditing("new");
     setForm(blank());
     setNewPin(null);
+    setFormError(null);
   }
 
-  function cancel() { setEditing(null); setNewPin(null); }
+  function cancel() { setEditing(null); setNewPin(null); setFormError(null); }
 
   function toggleDept(d: string) {
     setForm(f => ({
@@ -73,23 +76,46 @@ export default function StaffMgr() {
   }
 
   async function save() {
+    // Client-side validation — a blank name breaks the login list and avatars.
+    const first = form.first_name.trim();
+    const last = form.last_name.trim();
+    const email = form.email.trim();
+    if (!first || !last) {
+      setFormError("First and last name are required.");
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setFormError("Please enter a valid email address.");
+      return;
+    }
+    if (form.departments.length === 0) {
+      setFormError("Select at least one department.");
+      return;
+    }
+
+    setFormError(null);
     setSaving(true);
-    if (editing === "new") {
-      const res = await fetch("/api/staff", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form),
-      });
-      if (res.ok) {
+    const payload = { ...form, first_name: first, last_name: last, email };
+    try {
+      if (editing === "new") {
+        const res = await fetch("/api/staff", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+        });
+        if (!res.ok) throw new Error();
         const data = await res.json();
         setNewPin(data.pin);
         await load();
         setEditing(null);
+      } else if (editing) {
+        const res = await fetch(`/api/staff/${editing}`, {
+          method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+        });
+        if (!res.ok) throw new Error();
+        await load();
+        setEditing(null);
       }
-    } else if (editing) {
-      await fetch(`/api/staff/${editing}`, {
-        method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form),
-      });
-      await load();
-      setEditing(null);
+    } catch {
+      setFormError("Couldn't save. Please check the details and try again.");
     }
     setSaving(false);
   }
@@ -160,6 +186,12 @@ export default function StaffMgr() {
           })}
         </div>
       </div>
+
+      {formError && (
+        <div style={{ background: "#fee2e2", border: "1px solid #fca5a5", borderRadius: 8, padding: "8px 12px", fontSize: 12, color: "#b91c1c", marginBottom: 10 }}>
+          {formError}
+        </div>
+      )}
 
       <div style={{ display: "flex", gap: 8 }}>
         <button

@@ -22,6 +22,16 @@ export async function POST(req: NextRequest) {
 
   if (!session) return NextResponse.json({ error: "No active session" }, { status: 404 });
 
+  // Staff may only log against departments they belong to. Admins are exempt.
+  const allowedDept =
+    user.role === "admin" || (user.departments ?? []).includes(session.department_id);
+  if (!allowedDept) {
+    return NextResponse.json(
+      { error: "You cannot log time against that department" },
+      { status: 403 }
+    );
+  }
+
   // Same duplicate-entry rules as the manual POST
   const { data: existing } = await sb
     .from("timesheet_entries")

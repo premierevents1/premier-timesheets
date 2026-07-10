@@ -2,24 +2,41 @@ import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase-server";
 
 export async function POST(req: NextRequest) {
-  const { email } = await req.json();
+  const { email, userId } = await req.json();
 
-  if (!email || !email.includes("@")) {
-    return NextResponse.json({ error: "Invalid email" }, { status: 400 });
+  if (!userId && (!email || !email.includes("@"))) {
+    return NextResponse.json({ error: "Invalid request" }, { status: 400 });
   }
 
   const sb = createAdminClient();
 
-  const { data: userRow } = await sb
+  // Look up by userId (from the login screen) or email (from a typed address).
+  const lookup = sb
     .from("users")
-    .select("id, name, manager_id")
-    .ilike("email", email.trim())
-    .single();
+    .select("id, name, manager_id, last_forgot_pin_at");
+  const { data: userRow } = userId
+    ? await lookup.eq("id", userId).single()
+    : await lookup.ilike("email", email.trim()).single();
 
   if (!userRow) {
     // Return success anyway to avoid user enumeration
     return NextResponse.json({ ok: true });
   }
+
+  // Throttle: at most one reset email per user every COOLDOWN_MINUTES, so the
+  // endpoint can't be used to spam a manager's inbox. Still returns ok.
+  const COOLDOWN_MINUTES = 10;
+  if (
+    userRow.last_forgot_pin_at &&
+    Date.now() - new Date(userRow.last_forgot_pin_at).getTime() <
+      COOLDOWN_MINUTES * 60000
+  ) {
+    return NextResponse.json({ ok: true });
+  }
+  await sb
+    .from("users")
+    .update({ last_forgot_pin_at: new Date().toISOString() })
+    .eq("id", userRow.id);
 
   // Find the manager's email
   let toEmail = "charlotte.gambrill@premier-ltd.com"; // fallback to admin

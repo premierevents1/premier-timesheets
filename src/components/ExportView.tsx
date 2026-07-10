@@ -8,7 +8,10 @@ const inputStyle: React.CSSProperties = { width: "100%", padding: "10px 12px", b
 const btnStyle: React.CSSProperties = { width: "100%", padding: "15px 0", borderRadius: 14, border: "none", background: "#e63946", color: "#fff", fontSize: 16, fontWeight: 700, cursor: "pointer", boxShadow: "0 4px 16px rgba(230,57,70,.25)", fontFamily: "inherit" };
 
 function isoDate(d: Date) {
-  return d.toISOString().slice(0, 10);
+  // Local date (not UTC) — toISOString() would shift the day around midnight
+  // in BST and push entries just outside the intended export range.
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
 function today() { return isoDate(new Date()); }
@@ -43,6 +46,7 @@ export default function ExportView() {
   const [count, setCount] = useState<number | null>(null);
   const [downloading, setDownloading] = useState(false);
   const [done, setDone] = useState(false);
+  const [error, setError] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -62,12 +66,14 @@ export default function ExportView() {
 
   async function download() {
     setDownloading(true);
+    setError(false);
     const params = new URLSearchParams();
     if (from) params.set("from", from);
     if (to) params.set("to", to);
 
-    const res = await fetch(`/api/export?${params}`);
-    if (res.ok) {
+    try {
+      const res = await fetch(`/api/export?${params}`);
+      if (!res.ok) throw new Error("Export failed");
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -77,6 +83,8 @@ export default function ExportView() {
       URL.revokeObjectURL(url);
       setDone(true);
       setTimeout(() => setDone(false), 3000);
+    } catch {
+      setError(true);
     }
     setDownloading(false);
   }
@@ -133,6 +141,12 @@ export default function ExportView() {
       <div style={{ textAlign: "center", fontSize: 14, fontWeight: 600, marginBottom: 14, color: "#444" }}>
         {count === null ? "…" : count} approved {count === 1 ? "entry" : "entries"}
       </div>
+
+      {error && (
+        <div style={{ background: "#fee2e2", border: "1px solid #fca5a5", borderRadius: 10, padding: "10px 14px", fontSize: 13, color: "#b91c1c", marginBottom: 12 }}>
+          Couldn&apos;t generate the export. Please try again.
+        </div>
+      )}
 
       <button
         style={{ ...btnStyle, opacity: !count || downloading ? 0.45 : 1 }}

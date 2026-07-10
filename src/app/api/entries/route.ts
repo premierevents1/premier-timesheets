@@ -42,6 +42,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
   }
 
+  // Staff may only log against departments they belong to. Admins are exempt.
+  const allowedDept =
+    user.role === "admin" || (user.departments ?? []).includes(department_id);
+  if (!allowedDept) {
+    return NextResponse.json(
+      { error: "You cannot log time against that department" },
+      { status: 403 }
+    );
+  }
+
   const today = new Date().toISOString().slice(0, 10);
   if (date > today) {
     return NextResponse.json({ error: "Cannot log future dates" }, { status: 400 });

@@ -51,7 +51,7 @@ const inputStyle: React.CSSProperties = {
   background: "#fafafa",
 };
 
-export default function Approve({ user: _user, user }: Props) {
+export default function Approve({ user }: Props) {
   const [view, setView] = useState<"pending" | "team">("pending");
   const [entries, setEntries] = useState<EntryRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -61,6 +61,8 @@ export default function Approve({ user: _user, user }: Props) {
   const [saving, setSaving] = useState(false);
   const [rejecting, setRejecting] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState("");
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [confirmingAll, setConfirmingAll] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -77,14 +79,21 @@ export default function Approve({ user: _user, user }: Props) {
   async function act(ids: string[], action: "approve" | "reject" | "approve-all", reason?: string) {
     const firstId = ids[0];
     setActing(action === "approve-all" ? "all" : firstId);
-    await fetch("/api/approve", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action, ids, reason }),
-    });
+    setActionError(null);
+    try {
+      const res = await fetch("/api/approve", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, ids, reason }),
+      });
+      if (!res.ok) throw new Error();
+    } catch {
+      setActionError("Something went wrong. Please try again.");
+    }
     setActing(null);
     setRejecting(null);
     setRejectReason("");
+    setConfirmingAll(false);
     load();
   }
 
@@ -103,18 +112,24 @@ export default function Approve({ user: _user, user }: Props) {
   async function saveEdit() {
     if (!editing || !editForm) return;
     setSaving(true);
-    await fetch(`/api/entries/${editing}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        ...editForm,
-        leave_type: editForm.leave_type || null,
-        managerApprove: true,
-      }),
-    });
+    setActionError(null);
+    try {
+      const res = await fetch(`/api/entries/${editing}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...editForm,
+          leave_type: editForm.leave_type || null,
+          managerApprove: true,
+        }),
+      });
+      if (!res.ok) throw new Error();
+      setEditing(null);
+      setEditForm(null);
+    } catch {
+      setActionError("Couldn't save that change. Please try again.");
+    }
     setSaving(false);
-    setEditing(null);
-    setEditForm(null);
     load();
   }
 
@@ -160,16 +175,44 @@ export default function Approve({ user: _user, user }: Props) {
       {view === "pending" && <>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <div style={secStyle}>Pending ({entries.length})</div>
-        {entries.length > 0 && (
+        {entries.length > 0 && !confirmingAll && (
           <button
             style={{ padding: "6px 14px", borderRadius: 8, border: "none", background: "#10b981", color: "#fff", fontSize: 12, fontWeight: 600, cursor: "pointer", opacity: acting === "all" ? 0.5 : 1, fontFamily: "inherit" }}
-            onClick={() => act([], "approve-all")}
+            onClick={() => setConfirmingAll(true)}
             disabled={acting === "all"}
           >
             Approve all
           </button>
         )}
       </div>
+
+      {confirmingAll && (
+        <div style={{ display: "flex", alignItems: "center", gap: 8, background: "#ecfdf5", border: "1px solid #6ee7b7", borderRadius: 10, padding: "10px 12px", marginBottom: 12 }}>
+          <span style={{ fontSize: 12, color: "#065f46", flex: 1 }}>
+            Approve all {entries.length} pending {entries.length === 1 ? "entry" : "entries"}?
+          </span>
+          <button
+            style={{ padding: "6px 12px", borderRadius: 8, border: "none", background: "#10b981", color: "#fff", fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", opacity: acting === "all" ? 0.5 : 1 }}
+            onClick={() => act([], "approve-all")}
+            disabled={acting === "all"}
+          >
+            {acting === "all" ? "Approving…" : "Yes, approve all"}
+          </button>
+          <button
+            style={{ padding: "6px 12px", borderRadius: 8, border: "1px solid #e0e0e0", background: "#fff", color: "#555", fontSize: 12, cursor: "pointer", fontFamily: "inherit" }}
+            onClick={() => setConfirmingAll(false)}
+            disabled={acting === "all"}
+          >
+            Cancel
+          </button>
+        </div>
+      )}
+
+      {actionError && (
+        <div style={{ background: "#fee2e2", border: "1px solid #fca5a5", borderRadius: 10, padding: "10px 14px", fontSize: 13, color: "#b91c1c", marginBottom: 12 }}>
+          {actionError}
+        </div>
+      )}
 
       {loading && (
         <div style={{ textAlign: "center", color: "#bbb", padding: "40px 20px", fontSize: 14 }}>Loading…</div>
@@ -224,6 +267,7 @@ export default function Approve({ user: _user, user }: Props) {
                         onClick={() => { isEditingThis ? (setEditing(null), setEditForm(null)) : startEdit(e); setRejecting(null); setRejectReason(""); }}
                         disabled={!!acting || saving}
                         title="Edit"
+                        aria-label="Edit entry"
                       >
                         ✎
                       </button>
@@ -231,6 +275,8 @@ export default function Approve({ user: _user, user }: Props) {
                         style={{ width: 36, height: 36, borderRadius: 10, border: "1px solid #fca5a5", background: rejecting === e.id ? "#fef2f2" : "#fff", color: "#ef4444", fontSize: 16, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}
                         onClick={() => { setRejecting(rejecting === e.id ? null : e.id); setRejectReason(""); setEditing(null); setEditForm(null); }}
                         disabled={!!acting || saving}
+                        title="Reject"
+                        aria-label="Reject entry"
                       >
                         ✕
                       </button>
@@ -238,6 +284,8 @@ export default function Approve({ user: _user, user }: Props) {
                         style={{ width: 36, height: 36, borderRadius: 10, border: "none", background: "#10b981", color: "#fff", fontSize: 16, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}
                         onClick={() => act([e.id], "approve")}
                         disabled={!!acting || saving}
+                        title="Approve"
+                        aria-label="Approve entry"
                       >
                         ✓
                       </button>

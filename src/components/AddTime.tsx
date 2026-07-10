@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import type { SessionUser, TimesheetEntry } from "@/lib/types";
 import { DEPARTMENTS, LEAVE_TYPES, getDept } from "@/lib/types";
-import { todayKey, yesterdayKey, formatDate, calcHours } from "@/lib/utils";
+import { todayKey, yesterdayKey, formatDate, calcHours, fmtTime } from "@/lib/utils";
 import TimerMode from "./TimerMode";
 
 const lblStyle: React.CSSProperties = { fontSize: 12, fontWeight: 700, color: "#888", textTransform: "uppercase", letterSpacing: 0.8, marginBottom: 6 };
@@ -43,7 +43,32 @@ export default function AddTime({ user, editEntry, onDone }: Props) {
   const [dupError, setDupError] = useState(false);
   const [saveError, setSaveError] = useState(false);
   const [existingForDate, setExistingForDate] = useState<TimesheetEntry[]>([]);
+  const [lastEntry, setLastEntry] = useState<TimesheetEntry | null>(null);
   const fetchRef = useRef(0);
+
+  // Grab the user's most recent working entry so they can repeat it in one tap.
+  useEffect(() => {
+    if (editEntry) return;
+    fetch("/api/entries")
+      .then((r) => r.json())
+      .then((data: { entries?: TimesheetEntry[] }) => {
+        const last = (data.entries ?? []).find(
+          (e) => !e.leave_type && e.start_time && e.end_time
+        );
+        setLastEntry(last ?? null);
+      })
+      .catch(() => {});
+  }, [editEntry]);
+
+  function repeatLast() {
+    if (!lastEntry) return;
+    setType("work");
+    if (user.departments.includes(lastEntry.department_id)) setDept(lastEntry.department_id);
+    if (lastEntry.start_time) setStart(lastEntry.start_time.slice(0, 5));
+    if (lastEntry.end_time) setEnd(lastEntry.end_time.slice(0, 5));
+    setBrk(String(lastEntry.break_mins ?? 0));
+    setCmt(lastEntry.comment ?? "");
+  }
 
   // Check for existing entries on this date (not when editing)
   useEffect(() => {
@@ -257,6 +282,15 @@ export default function AddTime({ user, editEntry, onDone }: Props) {
         </div>
       ) : !isBlocked && effectiveType === "work" ? (
         <div>
+          {!editEntry && lastEntry && (
+            <button
+              onClick={repeatLast}
+              style={{ ...chip, width: "100%", marginBottom: 14, borderStyle: "dashed", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}
+            >
+              ↻ Repeat last: {fmtTime(lastEntry.start_time)}–{fmtTime(lastEntry.end_time)}
+              {lastEntry.comment ? ` · ${lastEntry.comment}` : ""}
+            </button>
+          )}
           <div style={lblStyle}>Department</div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 18 }}>
             {userDepts.map((d) => (
