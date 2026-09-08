@@ -7,10 +7,11 @@ import AddTime from "./AddTime";
 import MyTimes from "./MyTimes";
 import Approve from "./Approve";
 import ExportView from "./ExportView";
+import ClientsView from "./ClientsView";
 import PinMgr from "./PinMgr";
 import StaffMgr from "./StaffMgr";
 
-type Tab = "add" | "my" | "approve" | "export" | "pins" | "staff";
+type Tab = "add" | "my" | "approve" | "export" | "clients" | "pins" | "staff";
 
 interface Props {
   user: SessionUser;
@@ -55,7 +56,7 @@ export default function AppShell({ user, onLogout }: Props) {
 
   // The manager/admin views (approvals, export, staff) benefit from more width
   // on a desktop; the staff-facing entry views stay phone-width.
-  const wideTab = tab === "approve" || tab === "export" || tab === "staff";
+  const wideTab = tab === "approve" || tab === "export" || tab === "clients" || tab === "staff";
   const maxWidth = wideTab ? 760 : 440;
 
   async function logout() {
@@ -112,6 +113,9 @@ export default function AppShell({ user, onLogout }: Props) {
         {isAdmin && (
           <TabBtn active={tab === "export"} onClick={() => setTab("export")} icon="↓" label="Export" />
         )}
+        {isAdmin && (
+          <TabBtn active={tab === "clients"} onClick={() => setTab("clients")} icon="⌂" label="Clients" />
+        )}
         {(isMgr || isAdmin) && (
           <TabBtn active={tab === "pins"} onClick={() => setTab("pins")} icon="🔑" label="PINs" />
         )}
@@ -126,6 +130,7 @@ export default function AppShell({ user, onLogout }: Props) {
         {tab === "my" && <MyTimes user={user} />}
         {tab === "approve" && <Approve user={user} />}
         {tab === "export" && <ExportView />}
+        {tab === "clients" && <ClientsView />}
         {tab === "pins" && <PinMgr user={user} />}
         {tab === "staff" && <StaffMgr />}
       </div>
